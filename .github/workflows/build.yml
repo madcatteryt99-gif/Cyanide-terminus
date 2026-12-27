@@ -1,0 +1,87 @@
+name: Build Cyanide-Terminus IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
+
+      - name: Build IPA
+        run: |
+          set -e
+
+          # Set build variables
+          export SCHEME="${SCHEME:-Cyanide}"
+          export CONFIG="${CONFIG:-Release}"
+          export SDK="${SDK:-iphoneos}"
+          export ARCHS="${ARCHS:-arm64e}"
+          export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-16.0}"
+
+          echo "=== Building $SCHEME ($CONFIG) for $ARCHS ==="
+
+          # Create build directory
+          mkdir -p build
+
+          # Build with xcodebuild
+          xcodebuild \
+            -project Cyanide.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration "$CONFIG" \
+            -sdk "$SDK" \
+            -arch "$ARCHS" \
+            ARCHS="$ARCHS" \
+            IPHONEOS_DEPLOYMENT_TARGET="$IPHONEOS_DEPLOYMENT_TARGET" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build/DerivedData \
+            ONLY_ACTIVE_ARCH=NO \
+            2>&1 | tee build/build.log
+
+          echo "=== Build completed ==="
+
+          # Find the .app
+          APP_PATH=$(find build/DerivedData -name "*.app" -path "*/Release-iphoneos/*" | head -1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: No .app found"
+            find build/DerivedData -name "*.app" -type d
+            exit 1
+          fi
+
+          echo "Found app: $APP_PATH"
+          APP_NAME=$(basename "$APP_PATH" .app)
+
+          # Package into IPA
+          mkdir -p build/Payload
+          cp -r "$APP_PATH" build/Payload/
+          cd build
+          zip -r "${APP_NAME}.ipa" Payload/
+          ln -sf "${APP_NAME}.ipa" Cyanide.ipa
+          echo "=== IPA created: build/${APP_NAME}.ipa ==="
+          ls -la *.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cyanide-Terminus-IPA
+          path: build/*.ipa
+          if-no-files-found: error
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build/build.log
+          if-no-files-found: ignore
