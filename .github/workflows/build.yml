@@ -7,41 +7,33 @@ on:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-12
-            xcode: /Applications/Xcode_14.2.app/Contents/Developer
-          - runner: macos-13
-            xcode: /Applications/Xcode_15.2.app/Contents/Developer
-          - runner: macos-15
-            xcode: /Applications/Xcode_16.2.app/Contents/Developer
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Select Xcode
+      - name: Select Xcode 16.2
         run: |
-          if [ -d "${{ matrix.xcode }}" ]; then
-            sudo xcode-select -s "${{ matrix.xcode }}"
+          if [ -d "/Applications/Xcode_16.2.app/Contents/Developer" ]; then
+            sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
           else
-            echo "Xcode path not found, using default"
+            echo "Available Xcode versions:"
             ls /Applications/Xcode*.app/Contents/Developer 2>/dev/null || true
+            echo "Using default Xcode"
           fi
+          xcodebuild -version
 
       - name: Build IPA
         run: |
           set -e
-          export SCHEME="${SCHEME:-Cyanide}"
-          export CONFIG="${CONFIG:-Release}"
-          export SDK="${SDK:-iphoneos}"
-          export ARCHS="${ARCHS:-arm64e}"
-          export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-16.0}"
-          echo "=== Building on ${{ matrix.runner }} ==="
+          export SCHEME="Cyanide"
+          export CONFIG="Release"
+          export SDK="iphoneos"
+          export ARCHS="arm64e"
+          export IPHONEOS_DEPLOYMENT_TARGET="16.0"
+          echo "=== Building Cyanide-Terminus on macos-15 ==="
           mkdir -p build
           xcodebuild \
             -project Cyanide.xcodeproj \
@@ -77,7 +69,7 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: Cyanide-Terminus-IPA-${{ matrix.runner }}
+          name: Cyanide-Terminus-IPA
           path: build/*.ipa
           if-no-files-found: error
 
@@ -85,6 +77,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log-${{ matrix.runner }}
+          name: build-log
           path: build/build.log
           if-no-files-found: ignore
