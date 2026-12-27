@@ -64,7 +64,7 @@ jobs:
           cp -r "$APP_PATH" build/Payload/
           cd build
           zip -r "${APP_NAME}.ipa" Payload/
-          ln -sf "${APP_NAME}.ipa" Cyanide.ipa
+          cp "${APP_NAME}.ipa" Cyanide.ipa
           echo "=== IPA created ==="
           ls -la *.ipa
 
@@ -72,7 +72,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Cyanide-Terminus-IPA
-          path: build/*.ipa
+          path: build/Cyanide.ipa
           if-no-files-found: error
 
       - name: Upload build log
